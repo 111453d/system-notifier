@@ -1,0 +1,12 @@
+{
+  "name": "system-notifier",
+  "description": "DSH 插件:会话回合完成(含自行结束)时发送桌面通知,消息发送时不通知",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  }
+}
