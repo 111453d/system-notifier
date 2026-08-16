@@ -88,8 +88,8 @@ window.__ModuleLoader__.load({
       return label === "" ? kindTitle : label + " · " + kindTitle;
     }
     // ── 通知生命周期:完成类等焦点后倒计时,交互类处理后倒计时 ──────
-    const DONE_DISMISS_MS = 3000;      // 完成类:页面获得焦点后多久自动关闭
-    const INTERACT_DISMISS_MS = 5000;  // 交互类:用户处理后多久自动关闭
+    const DONE_DISMISS_MS = 2000;      // 完成类:页面获得焦点后多久自动关闭
+    const INTERACT_DISMISS_MS = 3000;  // 交互类:用户处理后多久自动关闭
     /** tag → { notification, kind };kind: 'done' | 'interactive' */
     const liveNotifications = new Map();
     /** 完成类倒计时(页面失焦时取消,重新聚焦重新计时) */
