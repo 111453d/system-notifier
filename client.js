@@ -175,13 +175,6 @@ window.__ModuleLoader__.load({
       return trimmed.length > SUMMARY_MAX ? trimmed.slice(0, SUMMARY_MAX) + "…" : trimmed;
     }
 
-    // ── 诊断探针(排障用):模块级共享,组件与 apply 都读它 ────────
-    const diag = {
-      applyOk: true, current: null, binding: false, openState: null,
-      turnEnds: 0, seen: 0, listItems: 0, pending: 0,
-      lastReason: "none", lastFire: null, notifyCount: 0, initError: null,
-    };
-
     // ── 设置行组件(社区 NotificationSettingsRow,JSX-free + 内联样式) ──
     function statusKey(state) {
       switch (state) {
@@ -207,21 +200,13 @@ window.__ModuleLoader__.load({
       const statusStyle = { color: "var(--dsw-alias-label-secondary)", fontSize: "12px", fontWeight: 400, lineHeight: "18px" };
       const buttonStyle = { background: "var(--dsw-alias-bg-module-platform)", height: "36px", font: "inherit", color: "var(--dsw-alias-label-primary)", cursor: "pointer", border: "none", borderRadius: "18px", alignItems: "center", gap: "12px", padding: "0 14px", fontSize: "14px", lineHeight: "22px", display: "inline-flex" };
       const showButton = state !== "granted" && state !== "unsupported";
-      // 诊断行:排障时把触发现场暴露出来(正常使用可忽略)
-      const diagText = (function () {
-        try {
-          return "diag: " + JSON.stringify(diag);
-        } catch (e) { return "diag unavailable"; }
-      })();
-      const diagStyle = { fontSize: "11px", color: "var(--dsw-alias-label-tertiary)", fontFamily: "monospace", whiteSpace: "pre-wrap", wordBreak: "break-all" };
       return React.createElement(
         "div", { style: rowStyle },
         React.createElement(
           "div", { style: rowTextStyle },
           React.createElement("div", { style: titleStyle }, t("settings.title")),
           React.createElement("div", { style: descStyle }, t("settings.description")),
-          React.createElement("div", { style: statusStyle }, t(statusKey(state))),
-          React.createElement("div", { style: diagStyle }, diagText)
+          React.createElement("div", { style: statusStyle }, t(statusKey(state)))
         ),
         showButton
           ? React.createElement("button", { type: "button", style: buttonStyle, onClick: () => { void request(); } }, t("settings.request"))
@@ -263,55 +248,37 @@ window.__ModuleLoader__.load({
       const scan = () => {
         try {
           const current = sessions.list.getSnapshot().current;
-          diag.current = current;
-          if (current === undefined) { diag.lastReason = "no-current"; return; }
+          if (current === undefined) return;
           const binding = sessions.binding(current);
-          diag.binding = binding !== undefined && binding.session !== undefined;
-          if (!diag.binding) { diag.lastReason = "no-binding"; return; }
+          if (binding === undefined || binding.session === undefined) return;
           const snapshot = binding.session.getSnapshot();
-          if (!snapshot || typeof snapshot !== "object") { diag.lastReason = "bad-snapshot"; return; }
+          if (!snapshot || typeof snapshot !== "object") return;
           const turnEnds = snapshot.turnEnds;
-          if (!turnEnds || typeof turnEnds.keys !== "function") { diag.lastReason = "bad-turnEnds"; return; }
-          diag.openState = snapshot.openState;
-          diag.turnEnds = turnEnds.size;
-          if (snapshot.openState !== "open") { diag.lastReason = "not-open:" + snapshot.openState; return; }
+          if (!turnEnds || typeof turnEnds.keys !== "function") return;
+          if (snapshot.openState !== "open") return;
           let turns = seenTurns.get(current);
           if (turns === undefined) {
             turns = new Set(turnEnds.keys());
             seenTurns.set(current, turns);
-            diag.seen = turns.size;
-            diag.lastReason = "baseline-absorbed";
             return;
           }
-          diag.seen = turns.size;
           // 保留上限:防单会话轮次过多时集合无限增长(turnEnds 只增不重放,裁剪安全)
           if (turns.size > 200) {
             const all = Array.from(turns);
             turns = new Set(all.slice(all.length - 200));
             seenTurns.set(current, turns);
           }
-          let fired = false;
           for (const turn of turnEnds.keys()) {
             if (turns.has(turn)) continue;
             turns.add(turn);
-            const h = hiddenNow();
-            const u = notificationUsable();
-            if (h && u) {
-              diag.lastReason = "fired:" + turn;
-              diag.lastFire = Date.now();
-              diag.notifyCount += 1;
-              fired = true;
+            if (hiddenNow() && notificationUsable()) {
               fireTurnNotification(turn, turnSummaryOf(snapshot.nodes, turn), t, {
                 label: labelOf(current), onOpen: openOf(current),
                 tag: "turn:" + current + ":" + turn,
               });
-            } else {
-              diag.lastReason = "skip:hidden=" + h + ",usable=" + u + ",turn=" + turn;
             }
           }
-          if (!fired && diag.lastReason.indexOf("skip") !== 0) diag.lastReason = "no-new-turn";
         } catch (e) {
-          diag.initError = String((e && e.message) || e);
           console.error("[system-notifier] scan failed:", e);
         }
       };
@@ -323,7 +290,6 @@ window.__ModuleLoader__.load({
           const ids = list.ids || [];
           const byId = list.byId || {};
           const current = list.current;
-          diag.listItems = ids.length;
           const liveKeys = new Set();
           const liveSids = new Set();
           for (const sid of ids) {
@@ -335,7 +301,6 @@ window.__ModuleLoader__.load({
               const binding = sessions.binding(sid);
               if (binding !== undefined && binding.session !== undefined) {
                 const pending = binding.session.getSnapshot().pending;
-                diag.pending = Array.isArray(pending) ? pending.length : 0;
                 if (Array.isArray(pending)) {
                   for (const wait of pending) {
                     const key = sid + ":" + wait.key;
