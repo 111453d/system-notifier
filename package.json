@@ -1,12 +1,19 @@
 {
   "name": "system-notifier",
-  "description": "DSH 插件:会话回合完成(含自行结束)时发送桌面通知,消息发送时不通知",
-  "version": "0.1.0",
+  "description": "DSH 插件:轮次完成/审批/提问时浏览器桌面通知(Client 半边,浏览器 Notification API)",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "index.mjs",
   "exports": {
     ".": "./index.mjs",
+    "./client": "./client.js",
     "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "inject": ["@deepseek-ai/dsh-client-ui-slots"],
+      "platform": "web"
+    }
   }
 }
